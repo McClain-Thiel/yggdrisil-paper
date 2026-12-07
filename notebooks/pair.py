@@ -17,6 +17,8 @@ app = marimo.App(width="medium")
 
 @app.cell
 def _():
+    from uuid import uuid4
+
     import marimo as mo
     from yggdrisil import (
         Decision,
@@ -41,6 +43,7 @@ def _():
         evaluate_cached,
         mo,
         stable_hash,
+        uuid4,
     )
 
 
@@ -52,7 +55,7 @@ def _(mo):
     ![Yggdrisil](https://bavipower.com/cdn/shop/articles/1_1024x1024.jpg?v=1521033281)
 
     ## The idea
-    You can imagine a lot of scientific exploration or optimization as a state search graph or tree (hence, Yggdrisil) where modified versions of an existing state are downstream nodes and the modifications are edges. These modifications are candidates, not guaranteed improvements. Humans are often pretty good at intuiting what modification to make to get a more optimized version but are constrained by how many states they can explore. Computers can use simple algorithms to explore a massive number of states. Humans can be efficient in terms of the number of states visited, and machines are good at applying brute force to a massive number of states. The idea is to combine informed proposals with automated search and test whether this finds better states with fewer expensive evaluations.
+    You can imagine a lot of scientific exploration or optimization as a state search graph or tree (hence, Yggdrisil) where modified versions of an existing state are downstream nodes and the modifications are edges. These modifications are candidates, not guaranteed improvements. Humans are often pretty good at intuiting what modification to make to get a more optimized version but are constrained by how many states they can explore. Computers can use simple algorithms to explore a massive number of states. In short, humans are sample-efficient and machines are compute-efficient. The idea is to combine informed proposals with automated search and test whether this finds better states with fewer expensive evaluations.
 
     By building a framework where we can use an "agent", or an LLM with access to some tools, to propose these modifications and then receive feedback from the state, we might be able to get the best of both worlds in terms of efficiency and being able to apply large amounts of compute to solving the problem.
 
@@ -72,11 +75,11 @@ def _(mo):
 
     We built Yggdrisil, a Python library, to test this. The library includes a bunch of very flexible classes and search algorithms to make this easy to implement. Here are the primary building blocks with examples we will assemble into a minimal working run.
 
-    To stick with the theme of the package name, we can use an example inspired by [DnD](https://www.dungeonsanddragons.com/).
+    To stick with the theme of the package name, we can use an example inspired by [D&D](https://www.dungeonsanddragons.com/).
 
     ### Example: Optimizing Your Pack
 
-    I don't want to get too into the rules of DnD here, but this should be pretty easy to conceptualize without too much background. You can carry a maximum amount of weight; let's call it 10 units. You just broke into a dragon's den or whatever and are now making your escape. You want to maximize the value of items you're taking with you without exceeding your maximum carrying capacity.
+    I won't go deep into D&D rules here, but this should be pretty easy to conceptualize without too much background. You can carry a maximum amount of weight; let's call it 10 units. You just broke into a dragon's den or whatever and are now making your escape. You want to maximize the value of items you're taking with you without exceeding your maximum carrying capacity.
 
     We define the items with values and weights below. Although this is a small combinatorial problem that we could solve directly, you can also imagine how it can be formulated as a state search problem. We'll come back to an example that's less trivial later.
     """)
@@ -109,7 +112,7 @@ def packing_state_description(mo):
     mo.md(r"""
     **State — what have we packed?**
 
-    A state $S$ is the set of item IDs in the backpack; given the way we've structured the items, its value and weight are calculable. We can start with an empty bag defined simply. The library will wrap the object to make it work in the framework.
+    A state $S$ is the set of item IDs in the backpack; given the way we've structured the items, its value and weight are calculable. We start with an empty bag. The library will wrap the object to make it work in the framework.
     """)
     return
 
@@ -468,9 +471,8 @@ async def packing_run(
     packing_objective,
     packing_policy,
     packing_problem,
+    uuid4,
 ):
-    from uuid import uuid4
-
     # A fresh database keeps slider reruns independent and preserves earlier runs.
     packing_graph_path = (
         mo.notebook_dir() / "runs" / f"packing-{uuid4().hex}.sqlite"
@@ -606,7 +608,7 @@ def packing_live_output(
 def _(mo):
     mo.md(r"""
     ## Other Features of the Library
-    There are some other features of the library that make it useful for this problem.
+    The library has several other features worth highlighting.
 
     - **Save and resume a search.** States, transitions, evaluations, and run progress are stored in SQLite, so we can return to a long search without starting over.
     - **Merge equivalent states.** Different sequences of actions can reach the same result. The graph merges states with the same identity while keeping the different paths that reached them.
@@ -625,15 +627,15 @@ def _(mo):
     mo.md(r"""
     ## Minimizing E. coli
 
-    For a more realistic use case, let's think about minimizing an E. coli genome. You can start with something to be optimized; let's say we start with MG1655. Then we want to minimize the genome ([why?](https://link.springer.com/chapter/10.1007/978-981-19-7911-8_2)). We can define the root node as the full MG1655 genome. In the experiment code, each state records the set of genes deleted from that reference, so the root has an empty deletion set. To optimize, we can think about what genes we want to delete, then define each set of genes to delete as an action on an edge, and each resulting genome as another state node.
-
-    For the 20-gene-capped experiments described below, an action deletes a gene or set of genes, up to 20 per transition. The objective is to minimize the number of remaining genes while passing a model-based growth gate. In the reference arm, that means positive FBA growth and RBA feasibility at a growth floor of 0.1 h⁻¹.
+    For a more realistic use case, let's think about minimizing an E. coli genome. Let's start with a strain to be optimized, MG1655. Then we want to minimize the genome ([why?](https://link.springer.com/chapter/10.1007/978-981-19-7911-8_2)). We can define the root node as the full MG1655 genome. To optimize, we can think about what genes we want to delete, then define each set of genes to delete as an action on an edge, and each resulting genome as another state node.
 
     This is where the framework and agent earn their pay. Genome minimization, as you might expect, is a much harder task for several reasons. Biology is filled with complex networks of genes, and the effects of combining deletions can be hard to predict. Some single-gene deletions are lethal under the chosen growth conditions. Other deletions are tolerated individually but become lethal in combination, a phenomenon known as synthetic lethality. This means that genes we can delete separately cannot always be deleted together. [Côté et al. (2016)](https://doi.org/10.1128/mBio.01714-16) provide an E. coli example of these genetic interactions.
 
-    We need to be able to navigate this network of candidate states (combinations of genes) and evaluate which combinations might be viable (model predictions alone cannot establish viability in a living cell) and which are not. As in the backpack example, a candidate can be a valid state representation even if it fails the viability evaluation.
+    We need to be able to navigate this network of candidate states (combinations of genes) and evaluate which combinations _might_ be viable (model predictions alone cannot establish viability in a living cell) and which are not. The total number of combinations is also absolutely massive: $n$ genes give $2^n$ possible subsets. For scale, taking approximately $n = 4{,}200$ protein-coding genes gives roughly $2.1 \times 10^{1264}$ subsets. As in the backpack example, a candidate can be a valid state representation even if it fails the viability evaluation. There's additional complexity when dealing with complex living systems.
 
-    Experimental measurements can be noisy, and even a deterministic model is an imperfect proxy for a living cell. We'll come back to this. The total number of combinations is also absolutely massive: $n$ genes give $2^n$ possible subsets. For scale, taking approximately $n = 4{,}200$ protein-coding genes gives roughly $2.1 \times 10^{1264}$ subsets. The precise gene count depends on the annotation, and the actual search space depends on which genes we allow ourselves to delete. Brute-force exploration is infeasible at this scale. Existing algorithms tackle the problem using heuristics and models; we want to test whether agent-guided search can make better use of a limited evaluation budget.
+    In our backpack example, evaluation was very simple and easy to calculate; not so for real biology. We try to estimate cell viability by running a bunch of programs backed by literature to estimate if the cell can survive and grow with this combination of genes. These estimates are imprecise and have large blind spots. We ask our agent to navigate this landscape with extremely patchy feedback.
+
+    Existing algorithms tackle the problem using heuristics and models; we want to test whether agent-guided search can make better use of a limited evaluation budget.
 
     ### Related work
 
@@ -661,7 +663,7 @@ def _(mo):
 
     A few things, I think. I'll dive into the specifics throughout the rest of this report, but:
 
-    * Understanding how agents reason — we run some interesting experiments that have some surprising results. This helps us understand how agents think.
+    * Understanding how agents reason: some of our experiments yield surprising results about how models navigate trade-offs.
     * Benchmarking proposal policies — in this framework, a policy can be just about anything. It's interesting to benchmark LLMs, simple algorithms, and other models on a new kind of task.
     * The framework itself — this framework is open source and makes it straightforward to implement similar state search problems.
 
@@ -678,9 +680,9 @@ def _(mo):
 def _(mo):
     mo.mermaid("""
     flowchart TD
-        root(("Full MG1655<br/>D = ∅"))
-        a(("Genome minus A<br/>D = A"))
-        ab(("Genome minus A and B<br/>D = A ∪ B"))
+        root(("<div style='width:200px;height:48px'>Full MG1655<br/>D = ∅</div>"))
+        a(("<div style='width:200px;height:48px'>Genome minus A<br/>D = A</div>"))
+        ab(("<div style='width:200px;height:48px'>Genome minus A and B<br/>D = A ∪ B</div>"))
         root -->|Delete gene set A| a
         a -->|Delete gene set B| ab
     """)
@@ -888,17 +890,23 @@ def ecoli_runner_code(mo):
 
 
 @app.cell(hide_code=True)
-def ecoli_evaluators(mo):
+def ecoli_evaluators_intro(mo):
     mo.md(r"""
     ### Evaluators: what do we know about this candidate?
 
     The backpack needed weight and value. For a genome, we need several different kinds of evidence. We record five measurements: how much we removed, what experiments say about those genes, which annotated functions remain, and whether two mechanistic models predict growth.
 
     An **evaluator** takes a candidate genome and returns measurements. Only the FBA and RBA results determine whether a parent passes the reference search's growth checks. Essentiality and module retention provide additional evidence that a policy can use when choosing what to try.
+    """)
+    return
 
+
+@app.cell(hide_code=True)
+def ecoli_size_description(mo):
+    mo.md(r"""
     #### Genome size: how much have we removed?
 
-    Here, “size” means the **number of protein-coding genes** remaining in the reference registry. An annotation identifies genes and their positions in a genome; our registry takes these from the MG1655 reference annotation. The original K-12 genome sequence is described by [Blattner et al. (1997)](https://doi.org/10.1126/science.277.5331.1453).
+    Here, "size" means the **number of protein-coding genes** remaining in the reference registry. An annotation identifies genes and their positions in a genome; our registry takes these from the MG1655 reference annotation. The original K-12 genome sequence is described by [Blattner et al. (1997)](https://doi.org/10.1126/science.277.5331.1453).
 
     This evaluator simply counts the deletion set and subtracts it from the reference gene count. It counts a short gene and a long gene equally, so it measures gene reduction rather than DNA length. It says nothing about whether the resulting cell can grow.
 
@@ -911,7 +919,13 @@ def ecoli_evaluators(mo):
             "genes_remaining": len(all_genes - deleted),
         }
     ```
+    """)
+    return
 
+
+@app.cell(hide_code=True)
+def ecoli_essentiality_description(mo):
+    mo.md(r"""
     #### Essentiality: what happens when these genes are disrupted experimentally?
 
     An **essential gene** is required for growth under specified conditions. Conditions matter: a cell may need a gene to make a nutrient in minimal medium, but tolerate its loss when that nutrient is supplied.
@@ -928,7 +942,7 @@ def ecoli_evaluators(mo):
     | Ambiguous | Essential | Nonessential |
     | Unknown | No matched measurement | No matched measurement |
 
-    We count deleted genes in each category and retain their identities. “Unknown” means missing evidence. Even a nonessential call does not guarantee that a gene can be deleted safely alongside other genes: combinations can be synthetically lethal. These classifications inform the search but are not a blanket deletion ban.
+    We count deleted genes in each category and retain their identities. "Unknown" means missing evidence. Even a nonessential call does not guarantee that a gene can be deleted safely alongside other genes: combinations can be synthetically lethal. These classifications inform the search but are not a blanket deletion ban. This evaluator provides prior experimental evidence; it does not determine whether a candidate passes or fails. The FBA and RBA growth checks below make that determination.
 
     ```python
     from collections import Counter
@@ -939,13 +953,104 @@ def ecoli_evaluators(mo):
     ```
 
     The table includes an `unknown` entry for genes without a matched measurement. This sketch shows the counts; the experiment also saves the genes in each category.
+    """)
+    return
 
+
+@app.cell(hide_code=True)
+def ecoli_essentiality_visual(mo):
+    _counts = {
+        "Essential": 300,
+        "Conditionally essential": 119,
+        "Nonessential": 3323,
+        "Ambiguous": 48,
+        "Unknown": 500,
+    }
+    mo.ui.table(
+        [{"Category": category, "Genes": count} for category, count in _counts.items()],
+        label="Approximate essentiality counts — 4,290 genes",
+        selection=None,
+        pagination=False,
+        show_search=False,
+        show_column_summaries=False,
+        show_data_types=False,
+        format_mapping={"Genes": "{:,}"},
+    )
+    return
+
+
+@app.cell(hide_code=True)
+def ecoli_modules_description(mo):
+    mo.md(r"""
     #### Module retention: do we still encode the pieces of a biological function?
 
     **KEGG**, the Kyoto Encyclopedia of Genes and Genomes, organizes biological knowledge into pathways and other functional descriptions. A **KEGG module** is a smaller unit, such as the reactions needed to make a particular compound or the components of a molecular complex. [Takami et al. (2012)](https://doi.org/10.1186/1471-2164-13-699) describe using modules to infer functional capacity from gene sets.
 
     Genes are mapped to **KEGG Orthology (KO)** identifiers: labels for molecular functions. Several genes can support the same KO. A module then specifies which functions are required using **AND** and **OR** rules, with optional components where appropriate. For example, `(A OR B) AND C` needs either function A or B, plus function C. See the official [KO definitions](https://www.genome.jp/kegg/ko.html) and [module completeness rules](https://www.genome.jp/kegg/module.html).
+    """)
+    return
 
+
+@app.cell(hide_code=True)
+def ecoli_module_visual(mo):
+    module_retained_genes = mo.ui.multiselect(
+        options={
+            "geneA → KO1": "geneA",
+            "geneB → KO1": "geneB",
+            "geneC → KO2": "geneC",
+            "geneD → KO3": "geneD",
+        },
+        value=["geneA → KO1", "geneB → KO1", "geneC → KO2", "geneD → KO3"],
+        label="Retained genes",
+        full_width=True,
+    )
+    mo.vstack([
+        mo.md("Select genes to see how AND/OR logic determines module completeness. "
+              "This toy module requires: **(KO1 OR KO2) AND KO3**."),
+        module_retained_genes,
+    ])
+    return (module_retained_genes,)
+
+
+@app.cell(hide_code=True)
+def ecoli_module_result(mo, module_retained_genes):
+    _genes = set(module_retained_genes.value)
+    module_functions = {
+        "KO1": bool(_genes & {"geneA", "geneB"}),
+        "KO2": "geneC" in _genes,
+        "KO3": "geneD" in _genes,
+    }
+    _either = module_functions["KO1"] or module_functions["KO2"]
+    module_complete = _either and module_functions["KO3"]
+    _missing = []
+    if not _either:
+        _missing.append("KO1/KO2")
+    if not module_functions["KO3"]:
+        _missing.append("KO3")
+    _status = "COMPLETE" if module_complete else "BROKEN"
+    _detail = "All required functions present" if module_complete else "Missing: " + ", ".join(_missing)
+    _lines = [
+        "flowchart LR",
+        "    KO1((KO1)) --> either{OR}",
+        "    KO2((KO2)) --> either",
+        "    either --> both{AND}",
+        "    KO3((KO3)) --> both",
+        f'    both --> result["{_status}"]',
+        "    classDef present fill:#dcfce7,stroke:#15803d,color:#14532d",
+        "    classDef missing fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d",
+    ]
+    for _node, _present in {**module_functions, "either": _either, "both": module_complete, "result": module_complete}.items():
+        _lines.append(f"    class {_node} {'present' if _present else 'missing'}")
+    mo.vstack([
+        mo.mermaid("\n".join(_lines)),
+        mo.md(f"**{_status}** — {_detail}"),
+    ])
+    return
+
+
+@app.cell(hide_code=True)
+def ecoli_modules_code(mo):
+    mo.md(r"""
     We first identify modules that are complete in the undeleted reference, then check which become incomplete after deletion. The result records retained and broken modules, plus missing required functions. Fixed background annotations remain available alongside the functions encoded by retained genes.
 
     This is an annotation-based check: it asks whether the required pieces are encoded, not whether a pathway actually carries enough material to support growth. Missing annotations are reported as coverage gaps, and a broken module is evidence for the policy rather than an automatic declaration of lethality.
@@ -966,15 +1071,91 @@ def ecoli_evaluators(mo):
         }
     ```
 
-    `requirements_met` stands for the module’s AND/OR logic, not a percentage-of-genes threshold.
+    `requirements_met` stands for the module's AND/OR logic, not a percentage-of-genes threshold.
+    """)
+    return
 
+
+@app.cell(hide_code=True)
+def ecoli_fba_description(mo):
+    mo.md(r"""
     #### FBA: can the metabolic network produce biomass?
 
     **Flux balance analysis (FBA)** asks how material can flow through a network of biochemical reactions. A **metabolite** is a molecule consumed or produced by those reactions, and a **flux** is a reaction's rate. FBA assumes a steady state: production and consumption of each internal metabolite balance. Nutrient uptake and reaction bounds restrict the allowed flows. A numerical solver finds flows satisfying these constraints while optimizing a chosen objective. [Orth, Thiele, and Palsson (2010)](https://doi.org/10.1038/nbt.1614) give an introduction.
 
     For growth, the objective is a **biomass reaction**: a bookkeeping reaction that consumes the building blocks needed to make cellular material in specified proportions. Its flux serves as the model's predicted specific growth rate, in inverse hours. It is a mathematical representation of growth, rather than a simulation of an individual cell dividing. See [Feist and Palsson (2010)](https://doi.org/10.1016/j.mib.2010.03.003).
+    """)
+    return
 
-    We use **iML1515**, an E. coli metabolic reconstruction linking genes, proteins, and reactions, with an aerobic M9/glucose medium. **Gene–protein–reaction rules** describe which genes support each reaction: an enzyme complex may need multiple genes together, while alternative enzymes can provide redundancy. Deleting genes disables reactions according to those rules, after which the model is solved again. The reconstruction is described by [Monk et al. (2017)](https://doi.org/10.1038/nbt.3956).
+
+@app.cell(hide_code=True)
+def ecoli_fba_visual(mo):
+    fba_demo_genes = ["ptsG", "pfkA", "pykA", "pykF", "aceEF", "ppc", "gltA"]
+    fba_deleted_genes = mo.ui.multiselect(
+        options=fba_demo_genes,
+        value=[],
+        label="Genes to knock out",
+        full_width=True,
+    )
+    mo.vstack([
+        mo.md("A simplified metabolic network. Select genes to knock them out. "
+              "**pykA/pykF** are redundant: try knocking out just one, then both."),
+        fba_deleted_genes,
+    ])
+    return fba_deleted_genes, fba_demo_genes
+
+
+@app.cell(hide_code=True)
+def ecoli_fba_result(fba_deleted_genes, fba_demo_genes, mo):
+    _genes = set(fba_demo_genes) - set(fba_deleted_genes.value)
+    fba_demo_paths = {"glc": True}
+    fba_demo_paths["g6p"] = "ptsG" in _genes
+    fba_demo_paths["pep"] = fba_demo_paths["g6p"] and "pfkA" in _genes
+    fba_demo_paths["pyr"] = fba_demo_paths["pep"] and bool(_genes & {"pykA", "pykF"})
+    fba_demo_paths["accoa"] = fba_demo_paths["pyr"] and "aceEF" in _genes
+    fba_demo_paths["oaa"] = fba_demo_paths["pep"] and "ppc" in _genes
+    fba_demo_paths["bio"] = fba_demo_paths["accoa"] and fba_demo_paths["oaa"] and "gltA" in _genes
+    fba_demo_growth = 0.87 if fba_demo_paths["bio"] else 0.0
+
+    _nodes = {"glc": "Glucose", "g6p": "G6P", "pep": "PEP", "pyr": "Pyruvate", "accoa": "Acetyl-CoA", "oaa": "OAA", "bio": "Biomass"}
+    _edges = [
+        ("glc", "g6p", "ptsG"),
+        ("g6p", "pep", "pfkA"),
+        ("pep", "pyr", "pykA OR pykF"),
+        ("pyr", "accoa", "aceEF"),
+        ("pep", "oaa", "ppc"),
+        ("accoa", "bio", "gltA"),
+        ("oaa", "bio", "gltA"),
+    ]
+    _lines = ["flowchart TB"]
+    for _node, _label in _nodes.items():
+        _style = "present" if fba_demo_paths[_node] else "missing"
+        _lines.append(f'    {_node}["{_label}"]:::{_style}')
+    for _source, _target, _label in _edges:
+        _arrow = "-->" if fba_demo_paths[_target] else "-.->"
+        _lines.append(f'    {_source} {_arrow}|"{_label}"| {_target}')
+    _lines.extend([
+        "    classDef present fill:#dcfce7,stroke:#15803d,color:#14532d",
+        "    classDef missing fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d",
+    ])
+    if not fba_deleted_genes.value:
+        _message = "All reactions active. Biomass flux is maximal."
+    elif fba_demo_growth > 0:
+        _message = "Knocked out: " + ", ".join(fba_deleted_genes.value) + ". Network rerouted — growth maintained."
+    else:
+        _message = "Knocked out: " + ", ".join(fba_deleted_genes.value) + ". No feasible path to biomass — growth is zero."
+    mo.vstack([
+        mo.stat(f"{fba_demo_growth:.2f} h⁻¹", label="Growth rate"),
+        mo.mermaid("\n".join(_lines)),
+        mo.md(_message),
+    ])
+    return
+
+
+@app.cell(hide_code=True)
+def ecoli_fba_code(mo):
+    mo.md(r"""
+    We use **iML1515**, an E. coli metabolic reconstruction linking genes, proteins, and reactions, with an aerobic M9/glucose medium. **Gene-protein-reaction rules** describe which genes support each reaction: an enzyme complex may need multiple genes together, while alternative enzymes can provide redundancy. Deleting genes disables reactions according to those rules, after which the model is solved again. The reconstruction is described by [Monk et al. (2017)](https://doi.org/10.1038/nbt.3956).
 
     We record the predicted growth rate and **solver status**, which tells us whether the optimization succeeded. An optimal solution can still have zero growth, so the search requires both an optimal solve and positive biomass flux. We also record **coverage**: which deleted genes occur in the model. A gene outside iML1515 can have important functions that this evaluator cannot assess.
 
@@ -994,8 +1175,14 @@ def ecoli_evaluators(mo):
         }
     ```
 
-    `knock_out_genes` applies the gene–protein–reaction rules. The model is copied so one candidate’s deletions do not change the next candidate’s starting model.
+    `knock_out_genes` applies the gene-protein-reaction rules. The model is copied so one candidate's deletions do not change the next candidate's starting model.
+    """)
+    return
 
+
+@app.cell(hide_code=True)
+def ecoli_rba_description(mo):
+    mo.md(r"""
     #### RBA: can the cell build and maintain the machinery needed for growth?
 
     **Resource balance analysis (RBA)** adds constraints on the machinery that carries out cellular processes. Metabolic reactions require enough **enzymes** to support their fluxes. Making those enzymes requires **ribosomes**, which synthesize proteins, and supporting processes such as **chaperoning**, which helps proteins fold, and **secretion**, which transports proteins. The model also limits how much machinery fits into cellular compartments and how the cell allocates its **proteome**, its complement of proteins. These requirements compete for finite resources. See the [RBA overview](https://rba.inrae.fr/overview.html) and [Bulović et al. (2019)](https://doi.org/10.1016/j.ymben.2019.06.001).
@@ -1022,7 +1209,13 @@ def ecoli_evaluators(mo):
     ```
 
     The model keeps its configured medium and resource constraints. A numerical solver error is a failed computation, not evidence that the genome is lethal; the experiment records diagnostics and raises unresolved errors.
+    """)
+    return
 
+
+@app.cell(hide_code=True)
+def ecoli_evidence_description(mo):
+    mo.md(r"""
     #### Keep the evidence together, without collapsing it into one score
 
     Each evaluator returns a different view of the same candidate. The experiment saves those measurements with **coverage** (what was actually assessed) and **provenance** (which data, model, and settings produced the result). A cached result can be reused when the candidate and evaluator configuration match.
@@ -1043,8 +1236,39 @@ def ecoli_evaluators(mo):
         }
     ```
 
-    The short keys here are just for the pseudocode. The growth checks use FBA and RBA; the remaining evidence helps describe and compare candidates. Coverage gaps remain visible even when a candidate passes both models.
+    The short keys here are just for the pseudocode. The growth checks use FBA and RBA; the remaining evidence helps describe and compare candidates. Coverage gaps remain visible even when a candidate passes both models. Below is what the combined evidence looks like for a passing and a failing candidate:
     """)
+    return
+
+
+@app.cell(hide_code=True)
+def ecoli_evidence_card(mo):
+    _evidence = [
+        ("Growth checks", "PASSES", "FAILS"),
+        ("Genes deleted", "50", "100"),
+        ("Genes remaining", "4,240", "4,190"),
+        ("Essential deletions", "0", "1"),
+        ("Conditionally essential deletions", "2", "5"),
+        ("Nonessential deletions", "45", "88"),
+        ("Ambiguous deletions", "0", "1"),
+        ("Unknown deletions", "3", "5"),
+        ("Complete modules", "148 / 150", "141 / 150"),
+        ("FBA", "0.82 h⁻¹ · optimal", "0.71 h⁻¹ · optimal"),
+        ("RBA", "Feasible at 0.1 h⁻¹", "INFEASIBLE at 0.1 h⁻¹"),
+    ]
+    mo.vstack([
+        mo.ui.table(
+            [{"Evidence": metric, "Candidate A": a, "Candidate B": b} for metric, a, b in _evidence],
+            selection=None,
+            pagination=False,
+            show_search=False,
+            show_column_summaries=False,
+            show_data_types=False,
+            wrapped_columns=["Evidence", "Candidate A", "Candidate B"],
+        ),
+        mo.md("Candidate B passes FBA but fails RBA: the metabolic network can balance, "
+              "but the cell cannot allocate enough machinery to sustain growth. Both checks are needed."),
+    ])
     return
 
 

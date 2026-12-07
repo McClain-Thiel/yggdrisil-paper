@@ -1,0 +1,122 @@
+{
+  "schema_version": "2026-12-06",
+  "genome_and_model_panels": {
+    "reference_accession": "NC_000913.3",
+    "total_k12_coding_genes": 4290,
+    "phase1_start_deleted_genes": 1030,
+    "iml1515_modeled_genes": 1513,
+    "rba_modeled_genes": 1441,
+    "vecoli_modeled_genes": 1915,
+    "emine_shared_panel_genes": 1197,
+    "kegg_wt_modules": 112,
+    "kegg_phase1_intact_modules": 99
+  },
+  "published_strain_benchmarks": {
+    "ms56_coding_deleted": 893,
+    "dgf298_pct_chromosome": 35.6,
+    "emine_737_shared_deleted": 475
+  },
+  "size_window_deduplication": {
+    "table_s3_method_window_observations": 87,
+    "shared_between_greedy_and_random_block": 3,
+    "unique_frozen_genotypes": 84,
+    "candidate_lineages": 252,
+    "candidate_completed_divisions": 2088,
+    "control_lineages": 6,
+    "control_completed_divisions": 120,
+    "total_completed_divisions_including_controls": 2208,
+    "note": "Three genotypes are shared between greedy and randomized baseline methods. Their nine simulated lineages appear in both method rows; pooled totals are deduplicated."
+  },
+  "study_wide_census": {
+    "unique_evaluated_genotypes": 201,
+    "unassisted_20div_survivors": 64,
+    "survivor_size_range": [
+      1040,
+      2318
+    ],
+    "union_deleted_genes": 3630,
+    "retained_across_all_survivors": 660
+  },
+  "curated_mechanistic_panel_28": {
+    "catabolic": {
+      "agents": {
+        "xylA": 16,
+        "xylB": 14,
+        "xylF": 14,
+        "malG": 12,
+        "malE": 12,
+        "malF": 12,
+        "malK": 12,
+        "lamB": 13,
+        "rbsC": 14,
+        "nagA": 13,
+        "pflB": 12,
+        "focA": 11
+      },
+      "baselines_18": {
+        "xylA": 0,
+        "xylB": 1,
+        "xylF": 1,
+        "malG": 0,
+        "malE": 2,
+        "malF": 2,
+        "malK": 3,
+        "lamB": 3,
+        "rbsC": 3,
+        "nagA": 1,
+        "pflB": 1,
+        "focA": 1
+      }
+    },
+    "division_envelope": {
+      "agents": {
+        "zapD": 1,
+        "pbpC": 2,
+        "mepA": 1,
+        "slt": 1,
+        "bamC": 1,
+        "bepA": 0
+      },
+      "baselines_18": {
+        "zapD": 6,
+        "pbpC": 7,
+        "mepA": 5,
+        "slt": 11,
+        "bamC": 6,
+        "bepA": 8
+      }
+    },
+    "ribo_trna_qc": {
+      "agents": {
+        "relA": 0,
+        "srmB": 0,
+        "dtd": 0,
+        "tcdA": 1
+      },
+      "baselines_18": {
+        "relA": 6,
+        "srmB": 5,
+        "dtd": 6,
+        "tcdA": 6
+      }
+    },
+    "dominant_isozymes": {
+      "agents": {
+        "gpmA": 0,
+        "ilvB": 0,
+        "ilvN": 0,
+        "tufB": 0,
+        "cysM": 1,
+        "pdxK": 0
+      },
+      "baselines_18": {
+        "gpmA": 5,
+        "ilvB": 9,
+        "ilvN": 6,
+        "tufB": 5,
+        "cysM": 8,
+        "pdxK": 7
+      }
+    }
+  }
+}

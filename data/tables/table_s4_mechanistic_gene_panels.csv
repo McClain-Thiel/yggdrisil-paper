@@ -1,0 +1,29 @@
+category,gene_symbol,surviving_phase2_agents_n16_deleted,surviving_phase2_agents_pct,failing_stopped_baselines_n18_deleted,failing_stopped_baselines_pct
+Catabolic unneeded in M9,xylA,16,100.0,0,0.0
+Catabolic unneeded in M9,xylB,14,87.5,1,5.6
+Catabolic unneeded in M9,xylF,14,87.5,1,5.6
+Catabolic unneeded in M9,malG,12,75.0,0,0.0
+Catabolic unneeded in M9,malE,12,75.0,2,11.1
+Catabolic unneeded in M9,malF,12,75.0,2,11.1
+Catabolic unneeded in M9,malK,12,75.0,3,16.7
+Catabolic unneeded in M9,lamB,13,81.2,3,16.7
+Catabolic unneeded in M9,rbsC,14,87.5,3,16.7
+Catabolic unneeded in M9,nagA,13,81.2,1,5.6
+Catabolic unneeded in M9,pflB,12,75.0,1,5.6
+Catabolic unneeded in M9,focA,11,68.8,1,5.6
+Division and envelope,zapD,1,6.2,6,33.3
+Division and envelope,pbpC,2,12.5,7,38.9
+Division and envelope,mepA,1,6.2,5,27.8
+Division and envelope,slt,1,6.2,11,61.1
+Division and envelope,bamC,1,6.2,6,33.3
+Division and envelope,bepA,0,0.0,8,44.4
+Ribosome and tRNA QC,relA,0,0.0,6,33.3
+Ribosome and tRNA QC,srmB,0,0.0,5,27.8
+Ribosome and tRNA QC,dtd,0,0.0,6,33.3
+Ribosome and tRNA QC,tcdA,1,6.2,6,33.3
+Dominant isozymes,gpmA,0,0.0,5,27.8
+Dominant isozymes,ilvB,0,0.0,9,50.0
+Dominant isozymes,ilvN,0,0.0,6,33.3
+Dominant isozymes,tufB,0,0.0,5,27.8
+Dominant isozymes,cysM,1,6.2,8,44.4
+Dominant isozymes,pdxK,0,0.0,7,38.9

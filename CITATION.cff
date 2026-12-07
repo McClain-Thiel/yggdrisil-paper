@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "If you use the manuscript, figures, or supplemental tables, please cite this work."
+title: "Agentic deep genome reduction in Escherichia coli"
+authors:
+  - family-names: Thiel
+    given-names: McClain
+    email: ucbt042@ucl.ac.uk
+    affiliation: "Department of Cell and Developmental Biology, University College London"
+  - family-names: Barnes
+    given-names: Chris P.
+    affiliation: "Department of Cell and Developmental Biology, University College London"
+year: 2026
+repository-code: "https://github.com/McClain-Thiel/yggdrisil"
+license: MIT

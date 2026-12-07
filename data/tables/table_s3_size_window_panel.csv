@@ -1,0 +1,26 @@
+method,max_candidates,deletion_window,n_observed,n_passing_20,pct_passing_20,mean_divisions
+Live literature,100,1200-1299,5,4,80.0,16.4000
+Live literature,100,1450-1549,4,3,75.0,15.6667
+Live literature,100,1700-1799,1,1,100.0,20.0000
+Live literature,100,1950-2049,0,0,,
+Live literature,100,>=2150,0,0,,
+Precomputed report,100,1200-1299,5,4,80.0,18.6000
+Precomputed report,100,1450-1549,5,3,60.0,16.4667
+Precomputed report,100,1700-1799,3,2,66.7,14.2222
+Precomputed report,100,1950-2049,1,0,0.0,6.0000
+Precomputed report,100,>=2150,0,0,,
+No literature,100,1200-1299,5,3,60.0,15.0667
+No literature,100,1450-1549,5,3,60.0,15.6000
+No literature,100,1700-1799,4,2,50.0,12.0833
+No literature,100,1950-2049,2,1,50.0,11.3333
+No literature,100,>=2150,1,1,100.0,20.0000
+Greedy block,2000,1200-1299,5,1,20.0,6.0000
+Greedy block,2000,1450-1549,4,0,0.0,1.3333
+Greedy block,2000,1700-1799,4,0,0.0,0.7500
+Greedy block,2000,1950-2049,4,0,0.0,0.5000
+Greedy block,2000,>=2150,4,0,0.0,0.5000
+Random block,2000,1200-1299,5,1,20.0,6.0000
+Random block,2000,1450-1549,5,0,0.0,1.0667
+Random block,2000,1700-1799,5,0,0.0,1.0000
+Random block,2000,1950-2049,5,0,0.0,1.2000
+Random block,2000,>=2150,5,0,0.0,0.4667

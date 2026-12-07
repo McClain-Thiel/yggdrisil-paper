@@ -1,3 +1,15 @@
+[project]
+name = "yggdrisil-paper"
+version = "0.1.0"
+description = "Reproducible statistical, systems-biology, and figure suite for Agentic deep genome reduction in Escherichia coli"
+requires-python = ">=3.11"
+dependencies = [
+  "numpy>=1.26",
+  "scipy>=1.13",
+  "pandas>=2.2",
+  "matplotlib>=3.9",
+]
+
 [tool.marimo.experimental]
 rtc_v2 = true
 external_agents = true
