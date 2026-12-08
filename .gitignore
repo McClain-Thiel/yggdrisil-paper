@@ -13,3 +13,6 @@ __marimo__/
 *.swp
 
 # Figure PDFs in figures/ are tracked paper assets.
+
+# Local reference PDFs downloaded for citation review
+reference_pdfs/

@@ -149,34 +149,37 @@ def verify_stats(ds: PaperDataset) -> None:
 def verify_draft(draft_path: Path) -> None:
     raw = draft_path.read_text(encoding="utf-8")
     no_comments = re.sub(r"<!--.*?-->", "", raw, flags=re.DOTALL)
+    si_split = re.split(r"\n(?:---\s*\n+)?(?=# Supplemental Information\b)", no_comments, maxsplit=1)
+    main_doc = si_split[0]
+    si_doc = si_split[1] if len(si_split) > 1 else ""
 
-    m_title = re.search(r"^# (.+)$", no_comments, flags=re.MULTILINE)
+    m_title = re.search(r"^# (.+)$", main_doc, flags=re.MULTILINE)
     assert m_title is not None
     title = m_title.group(1).strip()
     assert 0 < len(title) <= 150, f"Title too long: {len(title)}"
 
-    m_hl = re.search(r"## Highlights\s+(.*?)\n## In brief", no_comments, flags=re.DOTALL)
+    m_hl = re.search(r"## Highlights\s+(.*?)\n## In brief", main_doc, flags=re.DOTALL)
     assert m_hl is not None
     hls = [line[2:].strip() for line in m_hl.group(1).strip().splitlines() if line.startswith("- ")]
     assert len(hls) == 4
     for idx, h in enumerate(hls, 1):
         assert len(h) <= 85, f"Highlight {idx} > 85 chars ({len(h)})"
 
-    m_ib = re.search(r"## In brief\s+(.*?)\n\*\[Graphical abstract placeholder\]\*", no_comments, flags=re.DOTALL)
+    m_ib = re.search(r"## In brief\s+(.*?)\n\*\[Graphical abstract placeholder\]\*", main_doc, flags=re.DOTALL)
     assert m_ib is not None
     ib_words = len(m_ib.group(1).strip().split())
     assert ib_words <= 50, f"In brief > 50 words ({ib_words})"
 
-    m_sum = re.search(r"## Summary\s+(.*?)\n## Introduction", no_comments, flags=re.DOTALL)
+    m_sum = re.search(r"## Summary\s+(.*?)\n## Introduction", main_doc, flags=re.DOTALL)
     assert m_sum is not None
     summary = m_sum.group(1).strip()
     sum_words = len(summary.split())
     assert sum_words <= 150, f"Summary > 150 words ({sum_words})"
     assert not re.findall(r"\[\d+(?:[,\s–-]+\d+)*\]", summary), "Citations found in Summary"
 
-    m_refs = re.search(r"## References\s+(.*)$", no_comments, flags=re.DOTALL)
+    m_refs = re.search(r"## References\s+(.*)$", main_doc, flags=re.DOTALL)
     assert m_refs is not None
-    body = no_comments[: m_refs.start()]
+    body = main_doc[: m_refs.start()]
     ref_nums = [int(x) for x in re.findall(r"^(\d+)\.\s+", m_refs.group(1).strip(), flags=re.MULTILINE)]
     assert ref_nums == list(range(1, 33))
 
@@ -188,24 +191,48 @@ def verify_draft(draft_path: Path) -> None:
                 seen.append(val)
     assert seen == list(range(1, 33)), f"Non-monotonic citations: {seen}"
 
-    for label, pattern in [
+    prohibited = [
         ("em dash", "—"),
         ("dollar sign", "$"),
         ("USD", "USD"),
         ("online", r"\bonline\b"),
         ("BioGRID", r"BioGRID"),
         ("Gene Ontology", r"Gene Ontology"),
-    ]:
+    ]
+    for label, pattern in prohibited:
         matches = (
-            no_comments.count(pattern)
+            main_doc.count(pattern)
             if label in {"em dash", "dollar sign", "USD"}
-            else len(re.findall(pattern, no_comments))
+            else len(re.findall(pattern, main_doc))
         )
         assert matches == 0, f"Found prohibited string {label}: {matches}"
 
+    si_note = ""
+    if si_doc:
+        for req in [
+            "Supplemental Note S1.",
+            "Supplemental Note S2.",
+            "Supplemental Note S3.",
+            "Table S1.",
+            "Table S2.",
+            "Table S3.",
+            "Table S4.",
+        ]:
+            assert req in si_doc, f"Missing SI section in draft: {req}"
+        si_outside_fences = re.sub(r"```.*?```", "", si_doc, flags=re.DOTALL)
+        for label, pattern in prohibited:
+            target = si_outside_fences if label == "em dash" else si_doc
+            matches = (
+                target.count(pattern)
+                if label in {"em dash", "dollar sign", "USD"}
+                else len(re.findall(pattern, target))
+            )
+            assert matches == 0, f"Found prohibited string in SI ({label}): {matches}"
+        si_note = " + Supplemental Information (Notes S1-S3, Tables S1-S4)"
+
     print(
         f"[OK] Draft verified: Title {len(title)}c, 4 Highlights <= {max(len(h) for h in hls)}c, "
-        f"In brief {ib_words}w, Summary {sum_words}w, Refs 1..32 monotonic, 0 prohibited strings"
+        f"In brief {ib_words}w, Summary {sum_words}w, Refs 1..32 monotonic, 0 prohibited strings{si_note}"
     )
 
 
