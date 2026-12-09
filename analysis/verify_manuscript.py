@@ -140,6 +140,65 @@ def verify_stats(ds: PaperDataset) -> None:
     fail_18 = stopped[(~stopped["survived_20"]) & (stopped["method"].isin(INFORMED_STOPPED_METHODS))]
     assert len(fail_18) == 18
 
+    # 3-compartment model-coverage audit across 3,260 post-Phase-1 remaining genes
+    k12_idx = ds.k12.set_index("b_number")
+    rem = k12_idx[~k12_idx["in_phase1_start_1030"]]
+    c_iml = set(rem.index[rem["in_iml1515_1513"]])
+    c_vec = set(rem.index[rem["in_vecoli_1915"] & (~rem["in_iml1515_1513"])])
+    c_unm = set(rem.index[(~rem["in_vecoli_1915"]) & (~rem["in_iml1515_1513"])])
+    assert len(c_iml) == 1229 and len(c_vec) == 440 and len(c_unm) == 1591
+    ag_post = [s - ds.phase1_set for s in surv_sets]
+    assert round(100.0 * float(np.mean([len(s & c_iml) / len(c_iml) for s in ag_post])), 1) == 23.0
+    assert round(100.0 * float(np.mean([len(s & c_vec) / len(c_vec) for s in ag_post])), 1) == 14.7
+    assert round(100.0 * float(np.mean([len(s & c_unm) / len(c_unm) for s in ag_post])), 1) == 20.1
+
+    # 8 intact protein-coding TA pairs coupling check
+    sym2b = {row["symbol"]: b for b, row in k12_idx.iterrows()}
+    ta8 = [("dinJ", "yafQ"), ("yafN", "yafO"), ("hipB", "hipA"), ("yefM", "yoeB"), ("higA", "higB"), ("prlF", "yhaV"), ("ghoS", "ghoT"), ("chpS", "chpB")]
+    ta_counts = {}
+    for key, sids in [("ag", agents.loc[agents["survived_20"], "state_id"]), ("bs", stopped["state_id"])]:
+        both = orph_a = orph_t = 0
+        for sid in sids:
+            dset = set(ds.genotypes[sid]["deleted_gene_ids"])
+            for a, t in ta8:
+                da, dt = (sym2b[a] in dset), (sym2b[t] in dset)
+                if da and dt: both += 1
+                elif da and not dt: orph_a += 1
+                elif dt and not da: orph_t += 1
+        ta_counts[key] = (both, orph_t, orph_a, both + orph_t + orph_a)
+    assert ta_counts["ag"] == (55, 7, 4, 66)
+    assert ta_counts["bs"] == (26, 32, 25, 83)
+    p_ta = float(stats.fisher_exact([[55, 11], [26, 57]]).pvalue)
+    assert abs(p_ta - 1.32e-10) < 1e-11
+
+    # Subunit-exact pathway pivot-point checks across 16 surviving Phase 2 agents
+    ndh_b = sym2b["ndh"]
+    nuo_only = sum(bool(s & ds.nuo_set) and (ndh_b not in s) for s in surv_sets)
+    nuo_all13 = sum(ds.nuo_set.issubset(s) and (ndh_b not in s) for s in surv_sets)
+    ndh_only = sum((ndh_b in s) and not (s & ds.nuo_set) for s in surv_sets)
+    both_resp = sum(bool(s & ds.nuo_set) and (ndh_b in s) for s in surv_sets)
+    assert (nuo_only, nuo_all13, ndh_only, both_resp) == (4, 1, 1, 0)
+
+    tkt_a, tkt_b = sym2b["tktA"], sym2b["tktB"]
+    assert sum((tkt_a in s) and (tkt_b not in s) for s in surv_sets) == 1
+    assert sum((tkt_b in s) and (tkt_a not in s) for s in surv_sets) == 5
+    assert sum((tkt_a in s) and (tkt_b in s) for s in surv_sets) == 0
+
+    # Environmental specialization vs. core division/envelope classes across post-Phase-1 genes
+    stop_post = [set(ds.genotypes[sid]["deleted_gene_ids"]) - ds.phase1_set for sid in stopped["state_id"]]
+    env_checks = [
+        (r"^(nar[GHIJKLPQXL]|nap[ABCDFGH]|nir[BDC]|nrf[ABCDEFG]|dms[ABCD]|tor[ACDRSTYZ]|frd[ABCD]|hya[ABCDEF]|hyb[ABCDEFGO]|hyc[ABCDEFGH]|hyf[ABCDEFGHIJR]|fdn[GHI])$", 55, 68.0, 30.7),
+        (r"^(fim[ACDFI]|csg[ABCDEFG]|yeh[ABCD]|yad[CKLMN]|ybg[DOPQ]|ycb[QRSTUVF]|yfc[OPQRSTUV]|yra[HIJK]|bcs[ABCEFGQRZ]|pga[ABCD]|wca[ABCDEF])$", 28, 68.1, 18.5),
+        (r"^(lac[ZYA]|gal[ETKM]|ara[BADFGHJ]|xyl[ABFGHR]|mal[EFGKMPQSTZ]|lamB|rbs[ABCDKR]|fuc[AOPIKUR]|gat[ABCDYZR]|srl[ABDMER]|mtl[ADR]|man[XYZ]|uhp[ABCT]|glp[ABCDEKQT]|mel[ABR]|tre[BCFR]|uid[ABC]|ebg[ACR])$", 75, 64.3, 23.2),
+        (r"^(hsd[RMS]|mcr[ABC]|mrr|cas[123ABCDE])$", 8, 46.9, 15.4),
+        (r"^(fts[ABEHIKLNQWXYZ]|zipA|zap[ABCD]|min[CDE]|mrd[AB]|mre[BCD]|mur[ABCDEFGIJ]|lpx[ABCDHKLM]|bam[ABCDE]|lpt[ABCDEFG]|lol[ABCDE]|tol[ABQR]|pal)$", 65, 2.9, 10.1),
+    ]
+    for pat, n_expected, ag_pct, bs_pct in env_checks:
+        gset = set(rem.index[rem["symbol"].str.match(pat, na=False)])
+        assert len(gset) == n_expected
+        assert round(100.0 * float(np.mean([len(s & gset) / len(gset) for s in ag_post])), 1) == ag_pct
+        assert round(100.0 * float(np.mean([len(s & gset) / len(gset) for s in stop_post])), 1) == bs_pct
+
     print(
         f"[OK] Stats & raw data verified: N={len(agents)} Phase 2 runs, {total_pass}/30 survivors, "
         f"provider equivalence p={mwu_del:.3f}/{mwu_div:.3f}, KW divisions p={float(kw_div.pvalue):.3f}"
