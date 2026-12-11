@@ -12,6 +12,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 from scipy import stats
+from scipy.stats import hypergeom
 
 ARM_ORDER: list[tuple[str, str]] = [
     ("no_literature", "No literature"),
@@ -336,7 +337,7 @@ def build_supplemental_tables(
 
 
 def write_supplemental_tables(ds: PaperDataset, out_dir: Path | None = None) -> Path:
-    """Write Supplemental Tables S1-S4 CSVs to data/tables/."""
+    """Write Supplemental Tables S1-S5 CSVs to data/tables/."""
     dest = out_dir or (ds.root / "data" / "tables")
     dest.mkdir(parents=True, exist_ok=True)
     df_s1, df_s2, df_s3, df_s4 = build_supplemental_tables(ds)
@@ -344,4 +345,103 @@ def write_supplemental_tables(ds: PaperDataset, out_dir: Path | None = None) -> 
     df_s2.to_csv(dest / "table_s2_phase2_baselines.csv", index=False)
     df_s3.to_csv(dest / "table_s3_size_window_panel.csv", index=False)
     df_s4.to_csv(dest / "table_s4_mechanistic_gene_panels.csv", index=False)
+    _, summary = class_enrichment(ds)
+    summary.to_csv(dest / "table_s5_class_enrichment.csv", index=False)
     return dest
+
+
+def _bh(p: np.ndarray) -> np.ndarray:
+    """Benjamini-Hochberg adjusted p-values (q-values)."""
+    p = np.asarray(p, dtype=float)
+    n = len(p)
+    order = np.argsort(p)
+    q = np.empty(n)
+    running = 1.0
+    for rank, i in zip(range(n, 0, -1), order[::-1]):
+        running = min(running, p[i] * n / rank)
+        q[i] = running
+    return q
+
+
+def gene_classes(ds: PaperDataset) -> list[tuple[str, str, set[str]]]:
+    """Functional gene classes among the 3,260 genes retained after Phase 1: (name, kind, b-numbers).
+
+    ``dispensable`` classes are conditionally unneeded in aerobic M9 glucose; ``core`` classes are
+    cellular machinery expected to be retained. Membership is defined by gene-symbol patterns or
+    RefSeq description keywords (prophage), listed here so the classes are fully reproducible.
+    """
+    _, _, _, df_s4 = build_supplemental_tables(ds)
+    k12 = ds.k12.set_index("b_number")
+    rem = k12[~k12["in_phase1_start_1030"]]
+    sym2b = {r["symbol"]: b for b, r in k12.iterrows()}
+    desc = rem["description"].fillna("")
+    qc_syms = list(df_s4[df_s4["category"] != "Catabolic unneeded in M9"]["gene_symbol"])
+
+    def sym(pattern: str) -> set[str]:
+        return set(rem.index[rem["symbol"].str.match(pattern, na=False)])
+
+    return [
+        ("Anaerobic respiration & hydrogenases", "dispensable", sym(r"^(nar[GHIJKLPQXL]|nap[ABCDFGH]|nir[BDC]|nrf[ABCDEFG]|dms[ABCD]|tor[ACDRSTYZ]|frd[ABCD]|hya[ABCDEF]|hyb[ABCDEFGO]|hyc[ABCDEFGH]|hyf[ABCDEFGHIJR]|fdn[GHI])$")),
+        ("Fimbriae, curli & biofilm", "dispensable", sym(r"^(fim[ACDFI]|csg[ABCDEFG]|yeh[ABCD]|yad[CKLMN]|ybg[DOPQ]|ycb[QRSTUVF]|yfc[OPQRSTUV]|yra[HIJK]|bcs[ABCEFGQRZ]|pga[ABCD]|wca[ABCDEF])$")),
+        ("Non-glucose carbon operons", "dispensable", sym(r"^(lac[ZYA]|gal[ETKM]|ara[BADFGHJ]|xyl[ABFGHR]|mal[EFGKMPQSTZ]|lamB|rbs[ABCDKR]|fuc[AOPIKUR]|gat[ABCDYZR]|srl[ABDMER]|mtl[ADR]|man[XYZ]|uhp[ABCT]|glp[ABCDEKQT]|mel[ABR]|tre[BCFR]|uid[ABC]|ebg[ACR])$")),
+        ("Restriction & CRISPR-Cas defense", "dispensable", sym(r"^(hsd[RMS]|mcr[ABC]|mrr|cas[123ABCDE])$")),
+        ("Prophage-annotated genes", "dispensable", set(rem.index[desc.str.contains("prophage|phage", case=False)])),
+        ("Core division & envelope", "core", sym(r"^(fts[ABEHIKLNQWXYZ]|zipA|zap[ABCD]|min[CDE]|mrd[AB]|mre[BCD]|mur[ABCDEFGIJ]|lpx[ABCDHKLM]|bam[ABCDE]|lpt[ABCDEFG]|lol[ABCDE]|tol[ABQR]|pal)$")),
+        ("Ribosomal proteins", "core", sym(r"^(rpl[A-Z]|rps[A-Z]|rpm[A-Z])$")),
+        ("tRNA synthetases", "core", sym(r"^(alaS|argS|asnS|aspS|cysS|glnS|gltX|glyQ|glyS|hisS|ileS|leuS|lysS|metG|pheS|pheT|proS|serS|thrS|trpS|tyrS|valS)$")),
+        ("ATP synthase", "core", sym(r"^atp[A-H]$")),
+        ("DNA replication", "core", sym(r"^(dna[ABCEGNQX]|gyr[AB]|par[CE]|ssb|lig|polA)$")),
+        ("Amino-acid biosynthesis", "core", sym(r"^(his[ABCDFGHI]|trp[ABCDE]|leu[ABCD]|ilv[ABCDEGMN]|arg[ABCDEFGHI]|pro[ABC]|thr[ABC]|met[ABCEFHKL])$")),
+        ("Division/QC/isozyme panel", "core", {sym2b[x] for x in qc_syms}),
+        ("Complex I (nuoA-N)", "core", set(ds.nuo_set)),
+    ]
+
+
+def class_enrichment(ds: PaperDataset) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Per-design hypergeometric class tests for the 16 surviving Phase 2 designs.
+
+    Following the per-sample hypergeometric framework of Shcherbakova et al. (VAE genome design), each
+    design is treated as a draw of ``n`` genes (those deleted beyond Phase 1) without replacement from the
+    ``N`` = 3,260 genes retained after Phase 1, of which ``K`` belong to the class. Enrichment is the
+    upper tail P(X >= k) = 1 - HyperGeoCDF(k - 1, N, K, n); depletion is the lower tail P(X <= k).
+    Benjamini-Hochberg correction is applied across classes separately for each design and tail.
+    Returns the per-design table and a summary across designs (median enrichment ratio observed/expected,
+    designs significant at 5% FDR).
+    """
+    runs = ds.runs
+    surv = runs[(runs["cohort"] == "phase2_agent") & (runs["survived_20"])].sort_values(["method", "search_seed"])
+    classes = gene_classes(ds)
+    population = [b for b in ds.k12["b_number"] if b not in ds.phase1_set]
+    N = len(population)
+    rows = []
+    for _, r in surv.iterrows():
+        deleted = set(ds.genotypes[r["state_id"]]["deleted_gene_ids"]) - ds.phase1_set
+        n = len(deleted)
+        stats_ = []
+        for name, kind, genes in classes:
+            K, k = len(genes), len(deleted & genes)
+            expected = n * K / N
+            stats_.append((name, kind, K, k, expected, hypergeom.sf(k - 1, N, K, n), hypergeom.cdf(k, N, K, n)))
+        q_enr = _bh(np.array([x[5] for x in stats_]))
+        q_dep = _bh(np.array([x[6] for x in stats_]))
+        for (name, kind, K, k, expected, p_e, p_d), qe, qd in zip(stats_, q_enr, q_dep):
+            rows.append({
+                "design": f"{r['method']}:{int(r['search_seed'])}", "class": name, "kind": kind, "class_genes": K,
+                "genes_deleted_by_design": n, "class_genes_deleted": k, "expected": expected,
+                "enrichment_ratio": k / expected if expected else np.nan,
+                "p_enriched": p_e, "q_enriched": qe, "p_depleted": p_d, "q_depleted": qd,
+            })
+    per_design = pd.DataFrame(rows)
+    summary = (
+        per_design.groupby(["class", "kind"], sort=False)
+        .agg(
+            class_genes=("class_genes", "first"),
+            median_enrichment_ratio=("enrichment_ratio", "median"),
+            designs_enriched=("q_enriched", lambda s: int((s < 0.05).sum())),
+            designs_depleted=("q_depleted", lambda s: int((s < 0.05).sum())),
+            n_designs=("design", "nunique"),
+        )
+        .reset_index()
+    )
+    summary["median_enrichment_ratio"] = summary["median_enrichment_ratio"].round(3)
+    return per_design, summary

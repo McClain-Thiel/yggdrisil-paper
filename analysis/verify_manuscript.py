@@ -34,6 +34,7 @@ from paper_data import (  # noqa: E402
     PaperDataset,
     fisher_unconditional_power,
     load_dataset,
+    class_enrichment,
     mwu_mc_power,
     wilson_ci,
     write_supplemental_tables,
@@ -199,6 +200,25 @@ def verify_stats(ds: PaperDataset) -> None:
         assert round(100.0 * float(np.mean([len(s & gset) / len(gset) for s in ag_post])), 1) == ag_pct
         assert round(100.0 * float(np.mean([len(s & gset) / len(gset) for s in stop_post])), 1) == bs_pct
 
+    # Core machinery never deleted by surviving designs; genes retained by all 16 survivors (Figure 5A, Figure 6A)
+    core_patterns = [
+        r"^(rpl[A-Z]|rps[A-Z]|rpm[A-Z])$",
+        r"^(alaS|argS|asnS|aspS|cysS|glnS|gltX|glyQ|glyS|hisS|ileS|leuS|lysS|metG|pheS|pheT|proS|serS|thrS|trpS|tyrS|valS)$",
+        r"^atp[A-H]$",
+    ]
+    for pat in core_patterns:
+        gset = set(rem.index[rem["symbol"].str.match(pat, na=False)])
+        assert gset and all(len(s_ & gset) == 0 for s_ in ag_post)
+    union_post = set().union(*ag_post)
+    assert len(set(rem.index) - union_post) == 847
+
+    # Hypergeometric class enrichment across the 16 surviving designs (Table S5, Figure 6A)
+    _, enr = class_enrichment(ds)
+    by = enr.set_index("class")
+    assert [int(by.loc[c, "designs_enriched"]) for c in ("Anaerobic respiration & hydrogenases", "Fimbriae, curli & biofilm", "Non-glucose carbon operons")] == [14, 13, 13]
+    assert [int(by.loc[c, "designs_depleted"]) for c in ("Ribosomal proteins", "Amino-acid biosynthesis", "Core division & envelope")] == [15, 15, 15]
+    assert 3.1 <= by.loc["Non-glucose carbon operons", "median_enrichment_ratio"] <= 3.2 and 3.6 <= by.loc["Fimbriae, curli & biofilm", "median_enrichment_ratio"] <= 3.7
+
     print(
         f"[OK] Stats & raw data verified: N={len(agents)} Phase 2 runs, {total_pass}/30 survivors, "
         f"provider equivalence p={mwu_del:.3f}/{mwu_div:.3f}, KW divisions p={float(kw_div.pvalue):.3f}"
@@ -240,7 +260,7 @@ def verify_draft(draft_path: Path) -> None:
     assert m_refs is not None
     body = main_doc[: m_refs.start()]
     ref_nums = [int(x) for x in re.findall(r"^(\d+)\.\s+", m_refs.group(1).strip(), flags=re.MULTILINE)]
-    assert ref_nums == list(range(1, 33))
+    assert ref_nums == list(range(1, 35))
 
     seen: list[int] = []
     for grp in re.findall(r"\[(\d+(?:\s*,\s*\d+)*)\]", body):
@@ -248,7 +268,7 @@ def verify_draft(draft_path: Path) -> None:
             val = int(n.strip())
             if val not in seen:
                 seen.append(val)
-    assert seen == list(range(1, 33)), f"Non-monotonic citations: {seen}"
+    assert seen == list(range(1, 35)), f"Non-monotonic citations: {seen}"
 
     prohibited = [
         ("em dash", "—"),
@@ -291,7 +311,7 @@ def verify_draft(draft_path: Path) -> None:
 
     print(
         f"[OK] Draft verified: Title {len(title)}c, 4 Highlights <= {max(len(h) for h in hls)}c, "
-        f"In brief {ib_words}w, Summary {sum_words}w, Refs 1..32 monotonic, 0 prohibited strings{si_note}"
+        f"In brief {ib_words}w, Summary {sum_words}w, Refs 1..34 monotonic, 0 prohibited strings{si_note}"
     )
 
 

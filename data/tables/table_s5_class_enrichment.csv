@@ -1,0 +1,14 @@
+class,kind,class_genes,median_enrichment_ratio,designs_enriched,designs_depleted,n_designs
+Anaerobic respiration & hydrogenases,dispensable,55,3.388,14,0,16
+"Fimbriae, curli & biofilm",dispensable,28,3.691,13,0,16
+Non-glucose carbon operons,dispensable,75,3.115,13,0,16
+Restriction & CRISPR-Cas defense,dispensable,8,1.332,7,0,16
+Prophage-annotated genes,dispensable,11,1.573,3,0,16
+Core division & envelope,core,65,0.098,0,15,16
+Ribosomal proteins,core,54,0.0,0,15,16
+tRNA synthetases,core,22,0.0,0,11,16
+ATP synthase,core,8,0.0,0,1,16
+DNA replication,core,14,0.0,0,4,16
+Amino-acid biosynthesis,core,46,0.0,0,15,16
+Division/QC/isozyme panel,core,16,0.0,0,4,16
+Complex I (nuoA-N),core,13,0.0,1,4,16
