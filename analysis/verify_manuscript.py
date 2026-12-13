@@ -7,7 +7,7 @@
 #   "scipy>=1.13",
 # ]
 # ///
-"""Verify cryptographic data lineage, recompute manuscript statistics, check Cell Systems rules, and export Tables S1-S4.
+"""Verify cryptographic data lineage, recompute manuscript statistics, check Cell Systems rules, and export Tables S1-S5.
 
 Usage:
     python3 analysis/verify_manuscript.py
@@ -296,6 +296,7 @@ def verify_draft(draft_path: Path) -> None:
             "Table S2.",
             "Table S3.",
             "Table S4.",
+            "Table S5.",
         ]:
             assert req in si_doc, f"Missing SI section in draft: {req}"
         si_outside_fences = re.sub(r"```.*?```", "", si_doc, flags=re.DOTALL)
@@ -307,7 +308,7 @@ def verify_draft(draft_path: Path) -> None:
                 else len(re.findall(pattern, target))
             )
             assert matches == 0, f"Found prohibited string in SI ({label}): {matches}"
-        si_note = " + Supplemental Information (Notes S1-S3, Tables S1-S4)"
+        si_note = " + Supplemental Information (Notes S1-S3, Tables S1-S5)"
 
     print(
         f"[OK] Draft verified: Title {len(title)}c, 4 Highlights <= {max(len(h) for h in hls)}c, "

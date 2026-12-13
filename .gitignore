@@ -16,3 +16,5 @@ __marimo__/
 
 # Local reference PDFs downloaded for citation review
 reference_pdfs/
+.paper-audit/
+.licenses/

@@ -15,8 +15,9 @@
 - **Table S2.** Phase 2 Non-Agent Baseline Cohorts (`100`-Candidate, `≤1,720`-Stopped, and Unattended `2,000`-Candidate Runs; Related to Figure 3 and Table 1)
 - **Table S3.** Size-Window Whole-Cell Survival and Mean Divisions Across `84` Frozen Genotypes (Related to Figure 4)
 - **Table S4.** Gene-Level Deletion Frequencies Across Curated Functional Categories in Surviving Phase 2 Agents (`n = 16`) vs. Failing Informed Baselines (`n = 18`) (Related to Figure 6)
+- **Table S5.** Hypergeometric Enrichment and Depletion of Functional Gene Classes Among Genes Deleted by the 16 Surviving Phase 2 Designs (Related to Figure 6A)
 
-*Machine-readable CSV versions of Tables S1–S4 are provided in [`data/tables/`](data/tables/), with campaign-level S3/W&B provenance in [`data/provenance/campaigns.csv`](data/provenance/campaigns.csv) and documentation in [`data/README.md`](data/README.md).*
+*Machine-readable CSV versions of Tables S1–S5 are provided in [`data/tables/`](data/tables/), with campaign-level S3/W&B provenance in [`data/provenance/campaigns.csv`](data/provenance/campaigns.csv) and documentation in [`data/README.md`](data/README.md).*
 
 ---
 
@@ -271,3 +272,23 @@ Comparison between all `16` surviving Phase 2 agent finalists (`1,272–2,318` d
 | Dominant isozymes | `tufB` | 0 / 16 (0.0%) | 5 / 18 (27.8%) |
 | Dominant isozymes | `cysM` | 1 / 16 (6.2%) | 8 / 18 (44.4%) |
 | Dominant isozymes | `pdxK` | 0 / 16 (0.0%) | 7 / 18 (38.9%) |
+
+## Table S5. Hypergeometric Enrichment and Depletion of Functional Gene Classes Among Genes Deleted by the 16 Surviving Phase 2 Designs
+
+Each surviving design was treated as a draw of `n` genes (those deleted beyond Phase 1) without replacement from the `N = 3,260` genes retained after Phase 1, of which `K` belong to the class and `k` were deleted. Following the per-sample hypergeometric framework of Shcherbakova et al. [6], enrichment is the upper-tail probability `P(X ≥ k) = 1 − HyperGeoCDF(k − 1, N, K, n)` and depletion is the lower-tail probability `P(X ≤ k)`. Benjamini–Hochberg correction was applied across the 13 classes separately for each design and tail, and results are summarized across designs by the median enrichment ratio (observed ÷ expected deleted genes) and the number of designs significant at a 5% false discovery rate. Classes are defined by gene-symbol patterns (or the RefSeq keyword "phage") listed in `analysis/paper_data.py` (`gene_classes`). Small classes have limited power to detect depletion. Per-design values are printed in `analysis/systems_biology.ipynb` (Section 6) and produced by `class_enrichment` in `analysis/paper_data.py`.
+
+| Class | Type | Genes in class | Median observed ÷ expected | Designs enriched (of 16) | Designs depleted (of 16) |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| Anaerobic respiration & hydrogenases | Conditionally dispensable | 55 | 3.39 | 14 | 0 |
+| Fimbriae, curli & biofilm | Conditionally dispensable | 28 | 3.69 | 13 | 0 |
+| Non-glucose carbon operons | Conditionally dispensable | 75 | 3.12 | 13 | 0 |
+| Restriction & CRISPR-Cas defense | Conditionally dispensable | 8 | 1.33 | 7 | 0 |
+| Prophage-annotated genes | Conditionally dispensable | 11 | 1.57 | 3 | 0 |
+| Core division & envelope | Core machinery | 65 | 0.10 | 0 | 15 |
+| Ribosomal proteins | Core machinery | 54 | 0.00 | 0 | 15 |
+| tRNA synthetases | Core machinery | 22 | 0.00 | 0 | 11 |
+| ATP synthase | Core machinery | 8 | 0.00 | 0 | 1 |
+| DNA replication | Core machinery | 14 | 0.00 | 0 | 4 |
+| Amino-acid biosynthesis | Core machinery | 46 | 0.00 | 0 | 15 |
+| Division/QC/isozyme panel | Core machinery | 16 | 0.00 | 0 | 4 |
+| Complex I (nuoA-N) | Core machinery | 13 | 0.00 | 1 | 4 |

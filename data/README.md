@@ -42,6 +42,7 @@ Generated deterministically by [`../analysis/verify_manuscript.py`](../analysis/
 - [`tables/table_s2_phase2_baselines.csv`](tables/table_s2_phase2_baselines.csv) (`14` baseline cohorts with Wilson 95% CIs)
 - [`tables/table_s3_size_window_panel.csv`](tables/table_s3_size_window_panel.csv) (`25` method-by-window cells across `84` unique genotypes)
 - [`tables/table_s4_mechanistic_gene_panels.csv`](tables/table_s4_mechanistic_gene_panels.csv) (`28` mechanistic loci: `16` surviving Phase 2 agents vs. `18` failing stopped baselines)
+- [Table S5](tables/table_s5_class_enrichment.csv) reports functional-class enrichment across the 16 surviving Phase 2 designs.
 
 ## Protocol Edge-Case Notes
 1. **Repaired `orig5` Live Literature Runs (`seeds 103, 461, 587`):** Resumed from frozen SQLite/ADK checkpoints in `search-crash-repair-20261116` (`91`, `56`, and `49` candidates) and validated under the unified strict numerical `vEcoli` policy in `vecoli-crash-repair-finalists-20261206` (`2/3/3`, `8/5/6`, and `20/20/20` divisions, `0` solver recoveries).

@@ -202,7 +202,7 @@ def mwu_mc_power(
 def build_supplemental_tables(
     ds: PaperDataset,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Compute Supplemental Tables S1-S4 dynamically from normalized provenance & source data."""
+    """Compute Supplemental Tables S1-S5 dynamically from normalized provenance & source data."""
     runs = ds.runs
 
     # Table S1: 30 Phase 2 agent runs

@@ -3,6 +3,7 @@ name = "yggdrisil-paper"
 version = "0.1.0"
 description = "Reproducible statistical, systems-biology, and figure suite for Agentic deep genome reduction in Escherichia coli"
 requires-python = ">=3.11"
+license = "PolyForm-Noncommercial-1.0.0"
 dependencies = [
   "numpy>=1.26",
   "scipy>=1.13",
